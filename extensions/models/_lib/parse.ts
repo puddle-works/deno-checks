@@ -51,8 +51,10 @@ function clean(text: string, root: string): string {
     // deno-lint-ignore no-control-regex
     .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "")
     .replaceAll("\r\n", "\n")
+    // Control characters, and marks that change the direction of text.
     // deno-lint-ignore no-control-regex
-    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "")
+    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "")
+    .replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
     .replaceAll(url, "")
     .replaceAll(`file://${root}/`, "")
     .replaceAll(`${root}/`, "");
@@ -201,14 +203,15 @@ export function parseTests(o: Outcome): Parsed {
   }
   const summary = [
     ...text.matchAll(
-      /^(?:ok|FAILED) \| (\d+) passed(?: \([^)]*\))? \| (\d+) failed(?: \([^)]*\))?(?: \| (\d+) ignored(?: \([^)]*\))?)?/gm,
+      /^(ok|FAILED) \| (\d+) passed(?: \([^)]*\))? \| (\d+) failed(?: \([^)]*\))?(?: \| (\d+) ignored(?: \([^)]*\))?)?/gm,
     ),
   ].at(-1);
   const counts: Record<string, number> = {};
-  if (summary) {
-    counts.passed = Number(summary[1]);
-    counts.failed = Number(summary[2]);
-    counts.ignored = Number(summary[3] ?? 0);
+  // A failed run that ends on "ok" printed a nested run's summary, not its own.
+  if (summary && (o.code === 0 || summary[1] === "FAILED")) {
+    counts.passed = Number(summary[2]);
+    counts.failed = Number(summary[3]);
+    counts.ignored = Number(summary[4] ?? 0);
     if (o.code === 0 && counts.passed + counts.failed + counts.ignored === 0) {
       return skipped("no tests found");
     }

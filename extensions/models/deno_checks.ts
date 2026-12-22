@@ -27,6 +27,7 @@ import {
   type Machine,
   makeWorkFolder,
   projectFiles,
+  removeTree,
   sweep,
 } from "./_lib/checkout.ts";
 import {
@@ -167,29 +168,35 @@ async function runCheck(
   return finishedItem(plan, ended, copy, minutes);
 }
 
-/** Runs `body`, and on SIGINT or SIGTERM cleans up first and then stops as asked. */
-async function cleaningUp<T>(folder: string, body: () => Promise<T>) {
+/**
+ * Runs `body` and deletes the folder; on SIGINT or SIGTERM it cleans up first
+ * and then stops as asked. `left` says that the folder could not be deleted.
+ */
+async function cleaningUp<T>(
+  folder: string,
+  body: () => Promise<T>,
+): Promise<{ value: T; left: boolean }> {
   const signals: Deno.Signal[] = ["SIGINT", "SIGTERM"];
   const handlers = signals.map((signal) => {
     const handler = () => {
       killAll();
-      try {
-        Deno.removeSync(folder, { recursive: true });
-      } catch {
-        // A later run sweeps it.
-      }
+      // If it can't, a later run sweeps it.
+      removeTree(folder);
       Deno.removeSignalListener(signal, handler);
       Deno.kill(Deno.pid, signal);
     };
     return { signal, handler };
   });
   for (const h of handlers) Deno.addSignalListener(h.signal, h.handler);
+  let left = false;
+  let value: T;
   try {
-    return await body();
+    value = await body();
   } finally {
     for (const h of handlers) Deno.removeSignalListener(h.signal, h.handler);
-    await Deno.remove(folder, { recursive: true }).catch(() => {});
+    left = !removeTree(folder);
   }
+  return { value, left };
 }
 
 /** `run`, on a machine that tests can stand in for. */
@@ -224,7 +231,7 @@ export async function runOn(
 
   await sweep({ env, tempDir });
   const folder = await makeWorkFolder({ env, tempDir });
-  const checks = await cleaningUp(folder, async () => {
+  const { value: checks, left } = await cleaningUp(folder, async () => {
     // The tests may write files, so they get a copy of their own.
     const copy = `${folder}/checks/${name}`;
     const testCopy = `${folder}/tests/${name}`;
@@ -260,7 +267,8 @@ export async function runOn(
             ? "with uncommitted changes"
             : "no uncommitted changes"
         }, Deno ${denoVersion}` +
-        (changed ? ". The checkout changed while the checks ran." : ""),
+        (changed ? ". The checkout changed while the checks ran." : "") +
+        (left ? `. The temporary copy could not be deleted: ${folder}` : ""),
     },
     ...checks,
   ];
@@ -288,6 +296,7 @@ interface MethodContext {
     name: string,
     data: Record<string, unknown>,
   ) => Promise<{ name: string }>;
+  logger?: { info: (msg: string, props: Record<string, unknown>) => void };
 }
 
 /** The `@puddleworks/deno-checks` model: one `run` method that writes one result. */
@@ -310,9 +319,25 @@ export const model = {
         "For one local checkout, run the format check, lint, type check, tests and, when it has a manifest.yaml, swamp extension quality, and record each check's result and counts against the commit it ran on, without changing the checkout.",
       arguments: RunArgsSchema,
       execute: async (args: RunArgs, context: MethodContext) => {
+        context.logger?.info("Checking {checkout}", {
+          checkout: args.checkout,
+        });
         const items = await behaviour.run(args, context.globalArgs);
         const result: Result = { args, items, ranAt: new Date().toISOString() };
         const handle = await context.writeResource("result", "result", result);
+        const failed =
+          items.filter((i) =>
+            i.kind === "check" && i.result !== "passed" &&
+            i.result !== "skipped"
+          ).length;
+        context.logger?.info(
+          "Checked {checkout}: {checks} checks, {failed} failed or timed out",
+          {
+            checkout: args.checkout,
+            checks: items.filter((i) => i.kind === "check").length,
+            failed,
+          },
+        );
         return { dataHandles: [handle] };
       },
     },

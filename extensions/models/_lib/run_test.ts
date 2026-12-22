@@ -9,8 +9,16 @@ import {
   assertRejects,
   assertStringIncludes,
 } from "jsr:@std/assert@1.0.19";
-import { type Item, ResultSchema, runOn } from "../deno_checks.ts";
-import type { CheckItem, CheckName } from "./checks.ts";
+import { stub } from "jsr:@std/testing@1.0.21/mock";
+import {
+  behaviour,
+  type Item,
+  model,
+  ResultSchema,
+  runOn,
+} from "../deno_checks.ts";
+import { removeTree } from "./checkout.ts";
+import { type CheckItem, type CheckName, planChecks } from "./checks.ts";
 
 interface Lab {
   /** Holds the repos. */
@@ -572,7 +580,9 @@ Deno.test("copies older than a day are swept, newer ones and other folders are n
   lab(async (l) => {
     const old = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
     for (const n of ["puddleworks-deno-checks-old", "someone-elses"]) {
-      await Deno.mkdir(`${l.temp}/${n}`);
+      await Deno.mkdir(`${l.temp}/${n}/in`, { recursive: true });
+      await Deno.writeTextFile(`${l.temp}/${n}/in/file`, "x");
+      await Deno.chmod(`${l.temp}/${n}/in`, 0o555);
       await Deno.utime(`${l.temp}/${n}`, old, old);
     }
     await Deno.mkdir(`${l.temp}/puddleworks-deno-checks-new`);
@@ -585,6 +595,7 @@ Deno.test("copies older than a day are swept, newer ones and other folders are n
       "puddleworks-deno-checks-new",
       "someone-elses",
     ]);
+    await Deno.chmod(`${l.temp}/someone-elses/in`, 0o755);
   }));
 
 Deno.test("a stopped run ends its checks and deletes its copy", () =>
@@ -619,4 +630,138 @@ await runOn({ checkout: "tidy" }, ${
     }).output();
     const stat = new TextDecoder().decode(left.stdout).trim();
     assert(stat === "" || stat.startsWith("Z"), `${pid} is still ${stat}`);
+  }));
+
+Deno.test("a link to the checkout's own file, spelled another way, points into the copy", () =>
+  lab(async (l) => {
+    const dir = await l.repo("linked", {
+      "deno.json": "{}\n",
+      "target.txt": "target\n",
+      "w_test.ts": `Deno.test("writes", () => {
+  for (const n of ["file", "round", "new", "whole/target.txt"]) {
+    Deno.writeTextFileSync(n, "through a link");
+  }
+});
+`,
+    });
+    await Deno.symlink(l.root, `${l.temp}-alias`);
+    await Deno.symlink(`${l.temp}-alias/linked/target.txt`, `${dir}/file`);
+    await Deno.symlink("../../temp-alias/linked/target.txt", `${dir}/round`);
+    await Deno.symlink(`${l.temp}-alias/linked/new.txt`, `${dir}/new`);
+    await Deno.symlink(`${l.temp}-alias/linked`, `${dir}/whole`);
+    await sh(dir, "git add -A; git commit -q -m links");
+    const items = await l.run("linked");
+    assertEquals(check(items, "tests").result, "passed");
+    assertEquals(await Deno.readTextFile(`${dir}/target.txt`), "target\n");
+    assertEquals(await sh(dir, "git status --porcelain"), "");
+  }));
+
+Deno.test("another default remote name in the user's git config is fine", () =>
+  lab(async (l) => {
+    await l.repo("tidy", CLEAN);
+    await Deno.writeTextFile(
+      `${l.env.HOME}/.gitconfig`,
+      "[clone]\n\tdefaultRemoteName = upstream\n",
+    );
+    assertEquals((await l.run("tidy")).length, 6);
+  }));
+
+Deno.test("a read-only folder left by a test is deleted with the copy", () =>
+  lab(async (l) => {
+    await l.repo("locked", {
+      "deno.json": "{}\n",
+      "l_test.ts": `Deno.test("locks", () => {
+  Deno.mkdirSync("a/b", { recursive: true });
+  Deno.writeTextFileSync("a/b/c", "x");
+  Deno.chmodSync("a/b", 0o555);
+  Deno.chmodSync("a", 0o000);
+});
+`,
+    });
+    // l.run checks that no copy is left.
+    assertEquals(check(await l.run("locked"), "tests").result, "passed");
+  }));
+
+Deno.test("removing a copy leaves what its links point at alone, and says when it can't", async () => {
+  const base = await Deno.makeTempDir();
+  await Deno.mkdir(`${base}/outside`);
+  await Deno.chmod(`${base}/outside`, 0o555);
+  await Deno.mkdir(`${base}/copy/locked`, { recursive: true });
+  await Deno.symlink(`${base}/outside`, `${base}/copy/locked/link`);
+  await Deno.chmod(`${base}/copy/locked`, 0o555);
+  assertEquals(removeTree(`${base}/copy`), true);
+  assertEquals((await Deno.stat(`${base}/outside`)).mode! & 0o777, 0o555);
+  assertEquals(removeTree(`${base}/copy`), true, "already gone is fine");
+  // The folder above is read-only, and that one isn't ours to change.
+  await Deno.mkdir(`${base}/above/copy`, { recursive: true });
+  await Deno.chmod(`${base}/above`, 0o555);
+  assertEquals(removeTree(`${base}/above/copy`), false);
+  await Deno.chmod(`${base}/above`, 0o755);
+  await Deno.remove(base, { recursive: true });
+});
+
+Deno.test("only a plain task that really checks is used", async () => {
+  const dir = await Deno.makeTempDir();
+  const uses = async (name: string, task: string) => {
+    await Deno.writeTextFile(
+      `${dir}/deno.json`,
+      JSON.stringify({ tasks: { [name]: task } }),
+    );
+    return (await planChecks(dir)).some((p) => p.run?.args[0] === "task");
+  };
+  for (
+    const [name, task] of [
+      ["test", "deno test --no-run"],
+      ["test", "deno test --help"],
+      ["test", "deno test -h"],
+      ["test", "deno test --watch"],
+      ["lint", "deno lint '--fix'"],
+      ["lint", 'deno lint "--fix"'],
+      ["lint", "deno lint --f\\ix"],
+      ["lint", "deno lint --rules"],
+      ["check", "deno check a.ts; rm b"],
+    ]
+  ) assertEquals(await uses(name, task), false, task);
+  for (
+    const [name, task] of [
+      ["test", "deno test -A --no-check"],
+      ["test", "deno test --allow-read=a,b tests/"],
+      ["lint", "deno lint extensions/"],
+      ["check", "deno check **/*.ts"],
+    ]
+  ) assertEquals(await uses(name, task), true, task);
+  await Deno.remove(dir, { recursive: true });
+});
+
+Deno.test("a run logs when it starts and when it is done", async () => {
+  const lines: string[] = [];
+  using _run = stub(behaviour, "run", () => Promise.resolve([]));
+  await model.methods.run.execute({ checkout: "tidy" }, {
+    globalArgs: { root: "/r", timeLimitMinutes: "1" },
+    writeResource: (_spec, name) => Promise.resolve({ name }),
+    logger: { info: (m, p) => lines.push(`${m} ${JSON.stringify(p)}`) },
+  });
+  assertEquals(lines.length, 2);
+  for (const line of lines) assertStringIncludes(line, '"checkout":"tidy"');
+});
+
+Deno.test("a copy that can't be deleted is named in the answer", () =>
+  lab(async (l) => {
+    await l.repo("stuck", {
+      "deno.json": "{}\n",
+      "s_test.ts": `Deno.test("locks the temp folder", () => {
+  Deno.chmodSync("../../..", 0o555);
+});
+`,
+    });
+    const items = await runOn({ checkout: "stuck" }, {
+      root: l.root,
+      timeLimitMinutes: "1",
+    }, { env: l.env, tempDir: l.temp });
+    await Deno.chmod(l.temp, 0o755);
+    const [left] = await names(l.temp);
+    assertStringIncludes(
+      items[0].text,
+      `could not be deleted: ${l.temp}/${left}`,
+    );
   }));

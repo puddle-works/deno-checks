@@ -145,12 +145,37 @@ export async function gitState(
   };
 }
 
-/** Where a link in the copy points: into the copy for the checkout's own files, else where it did. */
-function linkTarget(target: string, linkDir: string, from: string, to: string) {
+/** A path with its links followed, as far as it exists. */
+async function followed(path: string): Promise<string> {
+  try {
+    return await Deno.realPath(path);
+  } catch {
+    const parent = dirname(path);
+    if (parent === path) return path;
+    const name = path.slice(parent === "/" ? 1 : parent.length + 1);
+    return `${(await followed(parent)).replace(/\/$/, "")}/${name}`;
+  }
+}
+
+/**
+ * Where a link in the copy points: into the copy for the checkout's own files,
+ * else where it did. Another spelling of the checkout's path, such as one
+ * through a linked folder, is still the checkout.
+ */
+async function linkTarget(
+  target: string,
+  linkDir: string,
+  from: string,
+  to: string,
+): Promise<string> {
+  const inside = (path: string) => path === from || path.startsWith(`${from}/`);
   const path = resolve(linkDir, target);
-  const inside = path === from || path.startsWith(`${from}/`);
-  if (!isAbsolute(target)) return inside ? target : path;
-  return inside ? to + path.slice(from.length) : target;
+  if (inside(path)) {
+    return isAbsolute(target) ? to + path.slice(from.length) : target;
+  }
+  const real = await followed(path);
+  if (inside(real)) return to + real.slice(from.length);
+  return isAbsolute(target) ? target : path;
 }
 
 /**
@@ -170,6 +195,9 @@ export async function copyCheckout(
     "--quiet",
     "--shared",
     "--no-checkout",
+    // The user's git config may name it something else.
+    "--origin",
+    "origin",
     "--",
     source,
     to,
@@ -231,7 +259,7 @@ async function copyOne(name: string, source: string, to: string) {
   if (info.isSymlink) {
     const target = await Deno.readLink(`${source}/${name}`);
     await Deno.symlink(
-      linkTarget(target, dirname(`${source}/${name}`), source, to),
+      await linkTarget(target, dirname(`${source}/${name}`), source, to),
       `${to}/${name}`,
     );
   } else if (info.isFile) {
@@ -246,6 +274,36 @@ export async function makeWorkFolder(machine: Machine): Promise<string> {
   );
 }
 
+/**
+ * Deletes a folder with all in it, also where a test left folders read-only.
+ * Links are deleted, not followed. False when something is left.
+ */
+export function removeTree(path: string): boolean {
+  const remove = () => {
+    try {
+      Deno.removeSync(path, { recursive: true });
+      return true;
+    } catch (e) {
+      return e instanceof Deno.errors.NotFound;
+    }
+  };
+  if (remove()) return true;
+  try {
+    openFolders(path);
+  } catch {
+    // Removing it below tells whether that mattered.
+  }
+  return remove();
+}
+
+/** Makes a folder and those in it writable, so that they can be emptied. */
+function openFolders(folder: string) {
+  Deno.chmodSync(folder, 0o700);
+  for (const e of Deno.readDirSync(folder)) {
+    if (e.isDirectory) openFolders(`${folder}/${e.name}`);
+  }
+}
+
 /** Deletes copies that earlier runs left behind more than a day ago. */
 export async function sweep(machine: Machine): Promise<void> {
   try {
@@ -254,7 +312,7 @@ export async function sweep(machine: Machine): Promise<void> {
       const path = `${machine.tempDir}/${e.name}`;
       const { mtime } = await Deno.lstat(path);
       if (mtime && Date.now() - mtime.getTime() > STALE_MS) {
-        await Deno.remove(path, { recursive: true });
+        removeTree(path);
       }
     }
   } catch {

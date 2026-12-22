@@ -96,8 +96,8 @@ function isPlainTask(task: unknown, subcommand: string): boolean {
   }
   return typeof command === "string" &&
     new RegExp(`^\\s*deno\\s+${subcommand}(\\s|$)`).test(command) &&
-    !/[;&|<>`$()\n]/.test(command) &&
-    !/\s--(fix|watch|watch-hmr)(=|\s|$)/.test(command);
+    !/[;&|<>`$()\\'"\n]/.test(command) &&
+    !/\s(--(fix|watch|watch-hmr|no-run|rules|help)|-h)(=|\s|$)/.test(command);
 }
 
 /** Decides what each check runs in this checkout. */

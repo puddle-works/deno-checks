@@ -332,3 +332,27 @@ Deno.test("colour codes are removed and long messages are cut", () => {
   assertEquals(r.failures[0].file, "c.ts");
   assertEquals(r.failures[0].message.length <= 200, true);
 });
+
+Deno.test("tests: counts printed by a nested run that passed are left out of a failure", () => {
+  const text = "ok | 1 passed | 0 failed (1ms)\n";
+  assertEquals(parseTests(out(1, "", text)).counts, {});
+  assertEquals(parseTests(out(1, "", text)).result, "failed");
+  assertEquals(parseTests(out(0, "", text)).counts.passed, 1);
+});
+
+Deno.test("control characters and text direction marks are removed", () => {
+  const got = parseQuality(
+    out(
+      0,
+      "",
+      JSON.stringify({
+        percentage: 1,
+        gateFailures: [{
+          gate: "g",
+          message: "a\u009b31m\u009db\u202ec\u2066d é 漢",
+        }],
+      }),
+    ),
+  );
+  assertEquals(got.failures[0].message.startsWith("a31mbcd é 漢"), true);
+});
