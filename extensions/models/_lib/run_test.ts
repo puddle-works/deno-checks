@@ -259,6 +259,8 @@ Deno.test("AC5: tests that write, delete and change files leave the checkout as 
     await Deno.writeTextFile(`${dir}/untracked.txt`, "u");
     await Deno.remove(`${dir}/target.txt`);
     await Deno.writeTextFile(`${dir}/target.txt`, "edited\n");
+    // Touched but unchanged: a plain `git status` would rewrite the index.
+    await Deno.utime(`${dir}/manifest.yaml`, 1_000_000_000, 1_000_000_000);
     const index = await Deno.readFile(`${dir}/.git/index`);
     const status = await sh(dir, "git --no-optional-locks status --porcelain");
     const before = await contents(dir);
@@ -309,7 +311,7 @@ Deno.test("the copy has new, changed, deleted, linked and oddly named files, and
     await git("status", "--porcelain"),
     Deno.cwd().split("/").at(-1),
   ];
-  throw new Error("SEEN" + JSON.stringify(seen));
+  Deno.writeTextFileSync("${l.root}/seen.json", JSON.stringify(seen));
 });
 `,
     });
@@ -322,9 +324,8 @@ Deno.test("the copy has new, changed, deleted, linked and oddly named files, and
     await Deno.symlink("../elsewhere", `${dir}/outside`);
     const sha = (await sh(dir, "git rev-parse HEAD")).trim();
     const status = (await sh(dir, "git status --porcelain")).trim();
-    const tests = check(await l.run("odd"), "tests");
-    // The message is cut at 200 characters, so compare its start.
-    const seen = JSON.stringify([
+    assertEquals(check(await l.run("odd"), "tests").result, "passed");
+    assertEquals(JSON.parse(await Deno.readTextFile(`${l.root}/seen.json`)), [
       false,
       false,
       true,
@@ -337,8 +338,29 @@ Deno.test("the copy has new, changed, deleted, linked and oddly named files, and
       status,
       "odd",
     ]);
-    const message = tests.failures[0].message.replace("copy: Error: SEEN", "");
-    assertEquals(message.slice(0, 150), seen.slice(0, 150));
+  }));
+
+Deno.test("files the tests write don't reach the other checks", () =>
+  lab(async (l) => {
+    const wrote = `${l.root}/wrote`;
+    // The stand-in for swamp waits until the tests have written.
+    await script(
+      `${l.bin}/swamp`,
+      `while [ ! -e '${wrote}' ]; do sleep 0.1; done
+if [ -e new.txt ]; then ${QUALITY('[{"gate":"g","message":"seen"}]')}
+else ${QUALITY("[]")}; fi`,
+    );
+    await l.repo("writer", {
+      "manifest.yaml": "name: x\n",
+      "w_test.ts": `Deno.test("writes", () => {
+  Deno.writeTextFileSync("new.txt", "x");
+  Deno.writeTextFileSync("${wrote}", "x");
+});
+`,
+    });
+    const items = await l.run("writer");
+    assertEquals(check(items, "tests").result, "passed");
+    assertEquals(check(items, "extension quality").result, "passed");
   }));
 
 Deno.test("a repo's plain tasks are used; one that chains, fixes or depends on others is not", () =>
@@ -439,12 +461,17 @@ Deno.test("Deno comes from PATH, else from swamp's own copy, else it is an error
     await l.repo("tidy", {
       ...CLEAN,
       "deno.json": '{ "tasks": { "lint": "deno lint" } }\n',
+      "extensions/d_test.ts": `Deno.test("starts deno by name", async () => {
+  const command = new Deno.Command("deno", { args: ["--version"] });
+  if (!(await command.output()).success) throw new Error("no deno");
+});
+`,
     });
     await Deno.remove(`${l.bin}/deno`);
     await assertRejects(() => l.run("tidy"), Error, "Deno was not found");
     await Deno.mkdir(`${l.env.HOME}/.swamp/deno`, { recursive: true });
     await Deno.symlink(Deno.execPath(), `${l.env.HOME}/.swamp/deno/deno`);
-    // The task finds deno too, though it isn't on the PATH of the run.
+    // The repo's tests find deno too, though it isn't on the PATH of the run.
     assertEquals(
       results(await l.run("tidy")).slice(1),
       Array(5).fill("passed"),

@@ -289,6 +289,11 @@ Deno.test("quality: score, grade and gate failures", () => {
   );
 });
 
+Deno.test("quality: a failed gate is a failure even when swamp exits 0", () => {
+  const json = '{"percentage":87,"gateFailures":[{"gate":"g","message":"m"}]}';
+  assertEquals(parseQuality(out(0, "", json)).result, "failed");
+});
+
 Deno.test("output nobody can read: the exit code decides and no count is made up", () => {
   for (
     const parse of [
