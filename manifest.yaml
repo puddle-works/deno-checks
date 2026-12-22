@@ -1,0 +1,15 @@
+manifestVersion: 1
+name: "@puddleworks/deno-checks"
+version: "2026.12.22.1"
+description: "For one local checkout, run the format check, lint, type check, tests and, when it has a manifest.yaml, swamp extension quality, and record each check's result and counts against the commit it ran on, without changing the checkout."
+repository: "https://github.com/puddle-works/deno-checks"
+license: MIT
+visibility: private
+additionalFiles:
+  - README.md
+  - LICENSE
+  - deno-checks.app-definition.json
+models:
+  - deno_checks.ts
+workflows:
+  - workflow-deno-checks.yaml

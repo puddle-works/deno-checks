@@ -1,0 +1,18 @@
+{
+  "apiVersion": "puddleworks.dev/app-definition/v1",
+  "kind": "AppDefinition",
+  "extension": "@puddleworks/deno-checks",
+  "workflow": "@puddleworks/deno-checks",
+  "settings": [
+    {
+      "name": "root",
+      "description": "The folder that holds the checkouts named by directory. Default ~/dev.",
+      "sensitive": false
+    },
+    {
+      "name": "timeLimitMinutes",
+      "description": "How long each check may take, in minutes, before it is stopped and reported as timed out. Default 10.",
+      "sensitive": false
+    }
+  ]
+}

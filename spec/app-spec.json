@@ -1,0 +1,65 @@
+{
+  "apiVersion": "puddleworks.dev/app-spec/v1",
+  "kind": "AppSpec",
+  "name": "deno-checks",
+  "title": "Run local Deno CI checks and record results",
+  "specification": {
+    "purpose": "For one local checkout, run the format check, lint, type check, tests and, when it has a manifest.yaml, swamp extension quality, and record each check's result and counts against the commit it ran on, without changing the checkout.",
+    "inputs": [
+      {
+        "name": "checkout",
+        "type": "string",
+        "description": "The checkout to check: a directory name under the root, such as my-extension, or a full path.",
+        "required": true
+      }
+    ],
+    "output": "One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered \"No Deno project found there.\"",
+    "outOfScope": [
+      "Fixing anything: no deno fmt without --check, no lint --fix",
+      "Comparing with a base commit by stashing or checking out (a later request)",
+      "Running the repo's own CI scripts under .github/",
+      "Installing Deno"
+    ],
+    "settings": [
+      {
+        "name": "root",
+        "description": "The folder that holds the checkouts named by directory. Default ~/dev.",
+        "sensitive": false
+      },
+      {
+        "name": "timeLimitMinutes",
+        "description": "How long each check may take, in minutes, before it is stopped and reported as timed out. Default 10.",
+        "sensitive": false
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "run deno checks in puddleworks-capture",
+          "answer": "Pass or fail for format, lint, type check, tests and extension quality in ~/dev/puddleworks-capture, with counts, the first failures and the commit SHA."
+        },
+        {
+          "phrase": "deno checks for puddleworks-desk",
+          "answer": "The same for ~/dev/puddleworks-desk."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "checkout",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "No Deno project found there."
+    },
+    "recordedBy": "owner",
+    "recordedAt": "2026-12-22T08:26:11.969Z"
+  },
+  "delivery": {
+    "method": "packaged_script"
+  },
+  "source": {
+    "url": "http://127.0.0.1:3002/requests/839aea1c-520d-4499-b8c4-8c8c2afc5a37",
+    "version": 2,
+    "specHash": "3e1e3d977c15a03e0e2f49eac0f6eaa4abfba7fbd4cd430dbe95282b6db530ef"
+  }
+}

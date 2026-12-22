@@ -1,0 +1,102 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "839aea1c-520d-4499-b8c4-8c8c2afc5a37",
+    "title": "Run local Deno CI checks and record results",
+    "initialDescription": "Runs format, lint, type-check, test and repo check commands on a checkout and stores typed results per commit.\n\nDredge found this in 8 agent sessions (Amp and Claude Code) and suggests a workflow named @puddleworks/deno-checks. Scores out of 10: swampability 7, fun 4.1, enterprisiness 6.4. All run a configurable command set and parse pass/fail counts..",
+    "currentProcess": "Done by hand in Amp and Claude Code sessions today. Commands seen:\n- deno fmt --check\n- deno check extensions/ .claude/\n- deno test -A --permit-no-files\n- deno lint\n- swamp extension quality manifest.yaml --json\n- jq -r '\"quality: \\(.earnedPoints)/\\(.maxClientEarnablePoints), grade \\(.grade), gates \\(.gateFailures|length)\"'\n- .github/scripts/sandbox-dry-run.sh\n- .github/scripts/stagecraft-drive.sh\n- git stash -q && { deno lint > $L/lint-base.log 2>&1; ...; git stash pop -q; }\n- npm i deno@2.9.6\n- /tmp/dn/node_modules/.bin/deno test --allow-read --allow-write --allow-run --allow-env --allow-net extensions/models/ > /tmp/baseline-test.log 2>&1\n- $D fmt --check extensions/models/ > /tmp/fmt.log 2>&1; $D lint extensions/models/ > /tmp/lint.log 2>&1; $D check extensions/models/*.ts > /tmp/check.log 2>&1\n- git show HEAD:extensions/models/skill_adversarial_reviewer_test.ts > /tmp/lintbase/... && $D lint /tmp/lintbase/...\n- git checkout -- deno.lock\n- make test 2>&1 | tail -2 && make contracts-check 2>&1 | tail -3 && make guardrails-check 2>&1 | tail -3 && swamp extension fmt manifest.yaml --check 2>&1 | tail -5; swamp extension quality manifest.yaml 2>&1 | tail -30\n- $D fmt --check 2>&1 | tail -2; $D lint 2>&1 | tail -2; $D check extensions/models/*.ts extensions/models/_lib/*.ts\n- swamp extension quality manifest.yaml --json 2>/dev/null | jq -c '{score: (.score // .percentage), grade}'\n- deno fmt --check && deno check --frozen extensions/models/ web/ tests/ && deno lint extensions/models/ web/ tests/ && deno test --frozen --allow-read --allow-write --allow-net=127.0.0.1 extensions/models/ web/ tests/ 2>&1 | tail -2\n- deno fmt --check 2>&1 | tail -1 && git push -u origin puck/standin-tests 2>&1 | tail -3\n- set -o pipefail; deno fmt --check 2>&1 | tail -1 && deno check --frozen extensions/models/ web/ tests/ 2>&1 | tail -1 && deno lint extensions/models/ web/ tests/ 2>&1 | tail -1 && deno test --frozen --allow-read --allow-write --allow-net=127.0.0.1 extensions/models/ web/ tests/ 2>&1 | tail -2",
+    "url": "http://127.0.0.1:3002/requests/839aea1c-520d-4499-b8c4-8c8c2afc5a37"
+  },
+  "specification": {
+    "version": 2,
+    "problemStatement": "Before pushing a Deno or swamp extension repo, I run deno fmt --check, deno lint, deno check, deno test and swamp extension quality by hand, read the logs, and sometimes rerun on the base commit to tell new failures from old ones. Nothing records which commit passed what.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/deno-checks, that runs format check, lint, type check, tests and, for an extension repo, swamp extension quality on a local checkout, and records each check's pass or fail with counts against the commit it ran on. A recipe answers \"run deno checks in puddleworks-capture\" without calling a model.",
+    "scope": {
+      "in": [
+        "A checkout named by its directory under a root set once (default ~/dev), or by full path when run as a method",
+        "deno fmt --check, deno lint, deno check and deno test, using the repo's deno.json tasks or paths when present",
+        "swamp extension quality on manifest.yaml when the repo has one: score, grade and gate failures",
+        "Per check: passed or failed, counts (files, problems, tests passed and failed) and the first lines of each failure",
+        "One record per run with the commit SHA and whether the tree had uncommitted changes"
+      ],
+      "out": [
+        "Fixing anything: no deno fmt without --check, no lint --fix",
+        "Comparing with a base commit by stashing or checking out (a later request)",
+        "Running the repo's own CI scripts under .github/",
+        "Installing Deno"
+      ]
+    },
+    "constraints": [
+      "Changes no file in the checkout and never stashes or checks out",
+      "Answered without calling any model",
+      "Each check has a time limit (default 10 minutes) and is reported as timed out when it hits it"
+    ],
+    "assumptions": [
+      "Deno is on PATH, or swamp's own copy is in ~/.swamp/deno; the one on PATH is used when there is one, and the version used is recorded"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"run deno checks in puddleworks-capture\", it runs every check in ~/dev/puddleworks-capture and answers pass or fail per check with counts and the commit SHA"
+      },
+      {
+        "id": "AC2",
+        "text": "A failing check lists the first failures (file and message) and the others still run"
+      },
+      {
+        "id": "AC3",
+        "text": "In a repo without manifest.yaml, the quality check is reported as skipped"
+      },
+      {
+        "id": "AC4",
+        "text": "A directory that is not a Deno project is answered \"No Deno project found there.\""
+      },
+      {
+        "id": "AC5",
+        "text": "git status shows the same result before and after a run"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "run deno checks in puddleworks-capture",
+          "answer": "Pass or fail for format, lint, type check, tests and extension quality in ~/dev/puddleworks-capture, with counts, the first failures and the commit SHA."
+        },
+        {
+          "phrase": "deno checks for puddleworks-desk",
+          "answer": "The same for ~/dev/puddleworks-desk."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "checkout",
+          "shape": "word"
+        }
+      ],
+      "whenEmpty": "No Deno project found there.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    },
+    "changeSummary": "~/dev/capture does not exist, so the first phrase names puddleworks-capture; Deno may be swamp's own copy when it is not on PATH."
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-12-22T08:26:11.969Z",
+    "specHash": "3e1e3d977c15a03e0e2f49eac0f6eaa4abfba7fbd4cd430dbe95282b6db530ef"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-22T08:26:11.969Z"
+}
