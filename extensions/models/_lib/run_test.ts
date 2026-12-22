@@ -63,9 +63,13 @@ async function lab(body: (l: Lab) => Promise<void>) {
   for (const d of [root, bin, temp, `${base}/home`]) await Deno.mkdir(d);
   await Deno.symlink(Deno.execPath(), `${bin}/deno`);
   await script(`${bin}/swamp`, QUALITY("[]"));
+  // The only folder on PATH, so a deno or swamp in /usr/bin can't be found.
+  for (const tool of ["/usr/bin/git", "/bin/sh", "/bin/sleep"]) {
+    await Deno.symlink(tool, `${bin}/${tool.slice(tool.lastIndexOf("/") + 1)}`);
+  }
   const env = {
     HOME: `${base}/home`,
-    PATH: `${bin}:/usr/bin:/bin`,
+    PATH: bin,
     DENO_DIR: `${base}/deno-dir`,
   };
   try {
