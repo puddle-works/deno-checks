@@ -1,0 +1,29 @@
+id: 307e93f6-9476-4080-9f10-363a20e098de
+name: "@puddleworks/deno-checks-recipe"
+description: "Run a checkout's Deno checks without calling a model."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "3"
+  maxWallClock: "30m"
+  puddlerouterRecipe: '{"id":"deno-checks","extension":"@puddleworks/deno-checks","pattern":"(?:run )?deno checks (?:in|for) ([\\w-](?:[\\w.-]{0,62}[\\w-])?)(?: ?[?.!]+)?","dataName":"result","inputs":{"checkout":{"capture":1,"as":"word"}},"each":{"path":"items","line":"{text}"},"template":"{lines}","empty":"No Deno project found there.","source":{"url":"http://127.0.0.1:3002/requests/839aea1c-520d-4499-b8c4-8c8c2afc5a37","version":2}}'
+
+inputs:
+  type: object
+  properties:
+    checkout:
+      type: string
+      description: "The checkout: a folder name under the root, such as my-extension"
+  required:
+    - checkout
+
+jobs:
+  - name: main
+    steps:
+      - name: run
+        task:
+          type: model_method
+          modelIdOrName: deno-checks-model
+          methodName: run
+          inputs:
+            checkout: ${{ inputs.checkout }}
