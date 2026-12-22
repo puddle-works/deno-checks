@@ -1,0 +1,37 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "tests": [
+        "AC1: a clean repo passes every check, with counts and the commit",
+        "both agreed phrases match, with and without closing punctuation"
+      ]
+    },
+    {
+      "id": "AC2",
+      "tests": [
+        "AC2: failures are listed with file and message, and every other check still runs",
+        "only the first five failures are listed, with how many more"
+      ]
+    },
+    {
+      "id": "AC3",
+      "tests": [
+        "AC3: without a manifest.yaml, quality is skipped"
+      ]
+    },
+    {
+      "id": "AC4",
+      "tests": [
+        "AC4: a missing folder and one that is no Deno project give no items",
+        "the answer for no items is the agreed one"
+      ]
+    },
+    {
+      "id": "AC5",
+      "tests": [
+        "AC5: tests that write, delete and change files leave the checkout as it was"
+      ]
+    }
+  ]
+}

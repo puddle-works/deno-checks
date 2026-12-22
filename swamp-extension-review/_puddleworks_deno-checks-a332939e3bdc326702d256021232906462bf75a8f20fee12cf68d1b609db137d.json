@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/deno-checks",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T12:37:08Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "The new log lines hold only the checkout argument and two counts. No credential in arguments, settings or output. The repo's tests get the caller's environment, as by hand; a test that prints a secret would have it recorded in its failure message."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "C4 is fixed: execute logs at info on entry and after the write, with structured placeholders, and a test covers both. A copy that can't be deleted is named in the answer. Not observed in a real swamp run."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "C2 is fixed: clone names its remote, whatever the user's git config says. Errors are still thrown before writeResource and name the cause. When a run throws, a copy that can't be deleted is not mentioned; a later run sweeps it."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "57 tests pass on macOS. Each fix was taken out in a scratch copy (10 mutations) and the matching test failed each time. The two link shapes in D1 have no test. Linux was reported by the requester, not run here."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Each run uses its own temp folder and writes one version at the end. The stopped-run test passes with the new removeTree, and the sweep now gets past a read-only leftover. Round 1's real swamp signal runs were not repeated."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "na",
+      "note": "No HTTP calls. Round 1 checked the output of deno 2.9.9 and of real swamp extension quality against the parsers. Carried from round 1."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "C3 is fixed: removeTree opens read-only folders and retries, and reports what stays. Reproduced with mode-0 folders and links to an outside read-only folder: the tree went, and the outside modes and file stayed."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "No home paths, user names or real hosts in the diff; test identities use example.com. The 127.0.0.1 request link stays (C8, left open on purpose)."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Plain z.object and a discriminated union, no passthrough. Written fields match the schema one to one. The five-failure cap shows only in text when there is no count (C7, left open on purpose). Carried from round 1."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "result: lifetime infinite, garbageCollection 500, as planned. Carried from round 1."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "A read-only check runner with one run method; it manages no resource. Carried from round 1."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "No mutating method. Limit, checkout, Deno and commit are checked before anything runs. Carried from round 1."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "One spec, one instance name, one writer. Carried from round 1."
+    },
+    {
+      "id": "data-access",
+      "verdict": "na",
+      "note": "Reads no stored data. Carried from round 1."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "First version, 2026.12.22.1, the same in model and manifest. Carried from round 1."
+    }
+  ]
+}
