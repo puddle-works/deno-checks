@@ -101,7 +101,7 @@ For one local checkout, run the format check, lint, type check, tests and, when 
 
 ## Output
 
-One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered "No Deno project found there."
+One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json, deno.jsonc or manifest.yaml is answered "No Deno project found there."
 
 ## Out of scope
 

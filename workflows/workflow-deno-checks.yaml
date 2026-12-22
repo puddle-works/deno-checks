@@ -1,4 +1,4 @@
-id: 4e7d265e-fc5b-475a-8025-34a53906c9e6
+id: dcbe3c6f-2cc5-4b43-b340-d47a8b2f67a7
 name: "@puddleworks/deno-checks"
 description: "For one local checkout, run the format check, lint, type check, tests and, when it has a manifest.yaml, swamp extension quality, and record each check's result and counts against the commit it ran on, without changing the checkout."
 version: 1
@@ -23,7 +23,7 @@ jobs:
     weight: 0
     steps:
       - name: run
-        description: "One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered \"No Deno project found there.\""
+        description: "One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json, deno.jsonc or manifest.yaml is answered \"No Deno project found there.\""
         dependsOn: []
         weight: 0
         allowFailure: false

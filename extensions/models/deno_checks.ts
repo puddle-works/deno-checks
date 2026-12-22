@@ -3,7 +3,7 @@
  *
  * For one local checkout, run the format check, lint, type check, tests and, when it has a manifest.yaml, swamp extension quality, and record each check's result and counts against the commit it ran on, without changing the checkout.
  *
- * Output: One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered "No Deno project found there."
+ * Output: One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json, deno.jsonc or manifest.yaml is answered "No Deno project found there."
  *
  * Out of scope:
  * - Fixing anything: no deno fmt without --check, no lint --fix
@@ -41,7 +41,7 @@ export const RunArgsSchema = z.object({
 export type RunArgs = z.infer<typeof RunArgsSchema>;
 
 /**
- * One run's result. One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered "No Deno project found there."
+ * One run's result. One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json, deno.jsonc or manifest.yaml is answered "No Deno project found there."
  */
 export const ResultSchema = z.object({
   args: RunArgsSchema,
@@ -80,7 +80,7 @@ export const model = {
   resources: {
     result: {
       description:
-        'One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json or deno.jsonc is answered "No Deno project found there."',
+        'One record per run: the checkout, the commit SHA, whether the tree had uncommitted changes, the Deno version used, and one entry per check (format, lint, type check, tests, extension quality). Each entry says passed, failed, timed out or skipped with the reason, gives its counts (files, problems, tests passed and failed; for quality the score, grade and gate failures) and lists the first failures with file and message. A failing check does not stop the others. A directory with no deno.json, deno.jsonc or manifest.yaml is answered "No Deno project found there."',
       schema: ResultSchema,
       lifetime: "infinite" as const,
       garbageCollection: 20,
